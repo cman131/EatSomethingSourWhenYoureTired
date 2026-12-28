@@ -1,18 +1,28 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useApi } from "../hooks/useApi";
 import {
   gachaApi,
+  shopApi,
   ApiResponse,
   GachaBanner,
   GachaBannerPayload,
   GachaConfig,
   GachaItem,
-  ShopItem,
+  GachaPullResult,
+  GachaRedemptionResult,
+  ShopInventory,
 } from "../services/api";
 import { GiftIcon } from "@heroicons/react/24/outline";
 import FlairItemPreview from "../components/shop/FlairItemPreview";
+import PullConfirmDialog from "../components/gacha/PullConfirmDialog";
+import PullResult, { PullOutcome } from "../components/gacha/PullResult";
+import TicketRedeemList from "../components/gacha/TicketRedeemList";
+import { toPreviewItem } from "../components/gacha/toPreviewItem";
+import { getErrorMessage } from "../utils/apiError";
+
+const PULL_FAILED_MESSAGE = "That didn't go through. Please try again.";
 
 const ONE_SECOND_MS = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -57,20 +67,25 @@ const formatOdds = (odds: number): string => {
   return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}%`;
 };
 
-// The preview component renders ShopItems; gacha payload items carry `id` instead of `_id` and no cost.
-const toPreviewItem = (item: GachaItem): ShopItem => ({
-  _id: item.id,
-  name: item.name,
-  description: item.description,
-  category: item.category,
-  cost: 0,
-  value: item.value,
-  tier: item.tier ?? "entry",
-  previewCss: item.previewCss,
-  sortOrder: 0,
-  isActive: true,
-  acquisition: "gacha",
-  rarity: item.rarity,
+const sortGroupsByConfig = (banner: GachaBanner, config: GachaConfig) =>
+  [...banner.itemsByRarity].sort(
+    (a, b) =>
+      config.rarities.indexOf(a.rarity) - config.rarities.indexOf(b.rarity),
+  );
+
+const toPullOutcome = (result: GachaPullResult): PullOutcome => ({
+  kind: "pull",
+  item: result.item,
+  rarity: result.rarity,
+  isDuplicate: result.isDuplicate,
+  ticketsGranted: result.ticketsGranted,
+});
+
+const toRedeemOutcome = (result: GachaRedemptionResult): PullOutcome => ({
+  kind: "redeem",
+  item: result.item,
+  rarity: result.rarity,
+  ticketsSpent: result.ticketsSpent,
 });
 
 // Ticks once a second so countdowns stay live while the page is open.
@@ -125,10 +140,7 @@ const ItemsByRarity: React.FC<{ banner: GachaBanner; config: GachaConfig }> = ({
   banner,
   config,
 }) => {
-  const groups = [...banner.itemsByRarity].sort(
-    (a, b) =>
-      config.rarities.indexOf(a.rarity) - config.rarities.indexOf(b.rarity),
-  );
+  const groups = sortGroupsByConfig(banner, config);
   return (
     <section aria-labelledby="gacha-items-heading" className="mb-6">
       <h2
@@ -225,6 +237,76 @@ const Balances: React.FC<BalancesProps> = ({ payload, nowMs }) => {
   );
 };
 
+interface PullControlsProps {
+  payload: GachaBannerPayload;
+  nowMs: number;
+  busy: boolean;
+  actionError: string | null;
+  onFreePull: () => void;
+  onPaidPull: () => void;
+}
+
+const PULL_BUTTON_CLASS =
+  "px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed rounded-md transition-colors";
+
+const PullControls: React.FC<PullControlsProps> = ({
+  payload,
+  nowMs,
+  busy,
+  actionError,
+  onFreePull,
+  onPaidPull,
+}) => {
+  const freePullAvailable = payload.freePullAvailable === true;
+  const pointsBalance = payload.pointsBalance ?? 0;
+  const pullCost = payload.config.paidPullCost;
+  const pointsShort = pullCost - pointsBalance;
+  return (
+    <section aria-label="Pulls" className="mb-6">
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-3 p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-800"
+        >
+          {actionError}
+        </div>
+      )}
+      <div className="flex flex-col sm:flex-row gap-6">
+        <div>
+          <button
+            type="button"
+            onClick={onFreePull}
+            disabled={busy || !freePullAvailable}
+            className={PULL_BUTTON_CLASS}
+          >
+            {freePullAvailable ? "Claim free pull" : "Free pull claimed"}
+          </button>
+          {!freePullAvailable && payload.nextFreePullAt && (
+            <p className="text-xs text-gray-600 mt-1">
+              Renews in {formatCountdown(payload.nextFreePullAt, nowMs)}
+            </p>
+          )}
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={onPaidPull}
+            disabled={busy || pointsShort > 0}
+            className={PULL_BUTTON_CLASS}
+          >
+            {`Pull for ${pullCost} points`}
+          </button>
+          {pointsShort > 0 && (
+            <p className="text-xs text-gray-600 mt-1">
+              {pointsShort} more points needed
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
+
 const NoBanner: React.FC<{ nextBannerStartsAt?: string | null }> = ({
   nextBannerStartsAt,
 }) => (
@@ -243,6 +325,15 @@ const Gacha: React.FC = () => {
   const { isAuthenticated, isLoading: authLoading, user } = useAuth();
   const nowMs = useNow();
 
+  const isMember = isAuthenticated && !!user && !user.isGuest;
+
+  const [outcome, setOutcome] = useState<PullOutcome | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  // A ref, not just state: two clicks in the same tick must still produce one request.
+  const inFlight = useRef(false);
+
   const fetchBanner = React.useCallback(
     (): Promise<ApiResponse<GachaBannerPayload>> => gachaApi.getBanner(),
     // Re-read when sign-in state changes so member balances appear after login.
@@ -252,9 +343,54 @@ const Gacha: React.FC = () => {
     data: response,
     loading,
     error,
+    refetch: refetchBanner,
   } = useApi<ApiResponse<GachaBannerPayload>>(fetchBanner, [isAuthenticated]);
 
-  if (authLoading || loading) {
+  // Owned items come from the shop inventory; only members have one, so guests never call it.
+  const fetchInventory = React.useCallback(
+    (): Promise<{ data: ShopInventory } | null> =>
+      isMember ? shopApi.getInventory() : Promise.resolve(null),
+    [isMember],
+  );
+  const { data: inventoryRes, refetch: refetchInventory } = useApi<{
+    data: ShopInventory;
+  } | null>(fetchInventory, [isMember]);
+
+  const runAction = useCallback(
+    async (action: () => Promise<PullOutcome>) => {
+      if (inFlight.current) {
+        return;
+      }
+      inFlight.current = true;
+      setBusy(true);
+      setActionError(null);
+      setOutcome(null);
+      try {
+        setOutcome(await action());
+        refetchBanner();
+        refetchInventory();
+      } catch (err) {
+        setActionError(getErrorMessage(err, PULL_FAILED_MESSAGE));
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+        setConfirmOpen(false);
+      }
+    },
+    [refetchBanner, refetchInventory],
+  );
+
+  const handleFreePull = () =>
+    runAction(async () => toPullOutcome((await gachaApi.claimFreePull()).data));
+  const handlePaidPull = () =>
+    runAction(async () => toPullOutcome((await gachaApi.buyPull()).data));
+  const handleRedeem = (item: GachaItem) =>
+    runAction(async () =>
+      toRedeemOutcome((await gachaApi.redeem(item.id)).data),
+    );
+
+  // Keep showing the last good payload while a refresh is in flight so a result is not wiped by a spinner.
+  if (authLoading || (loading && !response?.data)) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-gray-500">Loading banner…</div>
@@ -262,7 +398,7 @@ const Gacha: React.FC = () => {
     );
   }
 
-  if (error || !response?.data) {
+  if (!response?.data) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-6">
         <div
@@ -277,7 +413,11 @@ const Gacha: React.FC = () => {
 
   const payload = response.data;
   const { banner, config } = payload;
-  const isMember = isAuthenticated && !!user && !user.isGuest;
+  const ownedItemIds = new Set(
+    (inventoryRes?.data?.purchasedItems ?? []).flatMap((p) =>
+      p.item ? [p.item._id] : [],
+    ),
+  );
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
@@ -309,12 +449,43 @@ const Gacha: React.FC = () => {
           <OddsTable config={config} />
 
           {isMember ? (
-            <Balances payload={payload} nowMs={nowMs} />
+            <>
+              <Balances payload={payload} nowMs={nowMs} />
+              <PullControls
+                payload={payload}
+                nowMs={nowMs}
+                busy={busy}
+                actionError={actionError}
+                onFreePull={handleFreePull}
+                onPaidPull={() => setConfirmOpen(true)}
+              />
+              {outcome && <PullResult outcome={outcome} />}
+              <TicketRedeemList
+                items={sortGroupsByConfig(banner, config).flatMap(
+                  (group) => group.items,
+                )}
+                config={config}
+                ticketBalance={payload.ticketBalance ?? 0}
+                ownedItemIds={ownedItemIds}
+                disabled={busy}
+                onRedeem={handleRedeem}
+              />
+            </>
           ) : (
             <SignInPrompt />
           )}
 
           <ItemsByRarity banner={banner} config={config} />
+
+          {isMember && confirmOpen && (
+            <PullConfirmDialog
+              cost={config.paidPullCost}
+              pointsBalance={payload.pointsBalance ?? 0}
+              isPulling={busy}
+              onConfirm={handlePaidPull}
+              onCancel={() => setConfirmOpen(false)}
+            />
+          )}
         </>
       )}
 
