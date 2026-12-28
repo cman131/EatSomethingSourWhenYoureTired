@@ -55,16 +55,26 @@ function isWithinWindow(item, now) {
   return opened && notClosed;
 }
 
-// Earned items are never sold. Legacy rows have no acquisition field and count as shop items.
+// Only shop items are sold; every other acquisition type (earned, gacha, future ones) is excluded
+// by default. Legacy rows have no acquisition field and count as shop items. In a query, `null`
+// matches a missing field.
+function shopAcquisitionFilter() {
+  return { $in: ['shop', null] };
+}
+
+function isShopItem(item) {
+  return item.acquisition === undefined || item.acquisition === null || item.acquisition === 'shop';
+}
+
 function isPurchasable(item, now = new Date()) {
-  return item.isActive && item.acquisition !== 'earned' && isWithinWindow(item, now);
+  return item.isActive && isShopItem(item) && isWithinWindow(item, now);
 }
 
 // Query form of isPurchasable, so the shop list and the purchase route cannot disagree.
 function purchasableItemsFilter(now = new Date()) {
   return {
     isActive: true,
-    acquisition: { $ne: 'earned' },
+    acquisition: shopAcquisitionFilter(),
     $and: [
       { $or: [{ availableFrom: null }, { availableFrom: { $lte: now } }] },
       { $or: [{ availableUntil: null }, { availableUntil: { $gt: now } }] },
@@ -86,5 +96,6 @@ module.exports = {
   purchaseItem,
   isPurchasable,
   purchasableItemsFilter,
+  shopAcquisitionFilter,
   PurchaseFailure,
 };
