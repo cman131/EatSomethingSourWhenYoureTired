@@ -32,6 +32,15 @@ async function findNextFreePullAt(userId, now) {
   return claimed ? getNextClubMidnight(now) : now;
 }
 
+// Whether the member can still claim today's free pull, and when the next one opens.
+async function getFreePullStatus(userId, now = new Date()) {
+  const claimed = await hasClaimedFreePull(userId, getClubDayKey(now));
+  return {
+    freePullAvailable: !claimed,
+    nextFreePullAt: claimed ? getNextClubMidnight(now) : now,
+  };
+}
+
 function pullLogFields({ userId, banner, source, rolled }) {
   return {
     user: userId,
@@ -201,4 +210,5 @@ module.exports = {
   PullFailure,
   claimFreePull,
   buyPull,
+  getFreePullStatus,
 };

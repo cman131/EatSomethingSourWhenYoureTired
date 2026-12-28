@@ -16,6 +16,7 @@ const tournamentRoutes = require('./routes/tournaments');
 const rankedLeagueRoutes = require('./routes/rankedLeagues');
 const pointsRoutes = require('./routes/points');
 const shopRoutes = require('./routes/shop');
+const gachaRoutes = require('./routes/gacha');
 
 // Import middleware
 const errorHandler = require('./middleware/errorHandler');
@@ -91,6 +92,9 @@ app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/ranked-leagues', authenticateToken, rankedLeagueRoutes);
 app.use('/api/points', authenticateToken, pointsRoutes);
 app.use('/api/shop', authenticateToken, shopRoutes);
+// No mount-level auth: the banner view is open to visitors and guests, and gacha.js applies
+// authenticateToken per route for pulls, redemption and admin tools.
+app.use('/api/gacha', gachaRoutes);
 
 // Error handling middleware (must be last)
 app.use(errorHandler);
