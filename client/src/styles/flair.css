@@ -91,7 +91,8 @@
 .flair-border-dragon,
 .flair-border-hanabi,
 .flair-border-kitsune,
-.flair-border-yozakura {
+.flair-border-yozakura,
+.flair-border-lanterns {
   position: relative;
   display: inline-flex;
   border-radius: 9999px;
@@ -103,7 +104,8 @@
 .flair-border-dragon::before,
 .flair-border-hanabi::before,
 .flair-border-kitsune::before,
-.flair-border-yozakura::before {
+.flair-border-yozakura::before,
+.flair-border-lanterns::before {
   content: '';
   position: absolute;
   top: 0;
@@ -141,6 +143,12 @@
 .flair-border-yozakura {
   --flair-conic: conic-gradient(#f9a8d4, #a78bfa, #1e3a8a, #a78bfa, #f9a8d4, #ffffff, #f9a8d4);
   --flair-spin-duration: 4s;
+}
+
+/* Gacha epic (Winter Lanterns): lantern glow, a slow drift. */
+.flair-border-lanterns {
+  --flair-conic: conic-gradient(#b91c1c, #f97316, #fde047, #f97316, #b91c1c, #7f1d1d, #b91c1c);
+  --flair-spin-duration: 6s;
 }
 
 .flair-border-inner {
@@ -372,8 +380,12 @@
 .flair-backdrop-tanabata { background-image: linear-gradient(90deg, #1e1b4b, #4338ca, #a5b4fc, #7c3aed, #1e1b4b); }
 .flair-backdrop-koi      { background-image: linear-gradient(90deg, #b91c1c, #f97316, #fde047, #f97316, #b91c1c); }
 
+/* Gacha epic (Winter Lanterns): midnight sky brightening to snow-white and back. */
+.flair-backdrop-snowfall { background-image: linear-gradient(90deg, #0f172a, #1e3a8a, #bfdbfe, #f8fafc, #bfdbfe, #1e3a8a, #0f172a); }
+
 .flair-backdrop-tanabata,
-.flair-backdrop-koi {
+.flair-backdrop-koi,
+.flair-backdrop-snowfall {
   background-size: 300% 100%;
   animation: flair-flow 12s linear infinite;
 }
@@ -416,7 +428,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .flair-backdrop-tanabata,
-  .flair-backdrop-koi {
+  .flair-backdrop-koi,
+  .flair-backdrop-snowfall {
     animation: none;
     background-size: 100% 100%;
   }
@@ -425,7 +438,8 @@
   .flair-border-dragon::before,
   .flair-border-hanabi::before,
   .flair-border-kitsune::before,
-  .flair-border-yozakura::before {
+  .flair-border-yozakura::before,
+  .flair-border-lanterns::before {
     animation: none;
   }
 

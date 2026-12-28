@@ -50,6 +50,9 @@ const TITLE_STYLES: Record<string, TitleStyle> = {
   'Chicken Farmer': { tier: 'premium', className: 'flair-title-chicken', emoji: '🐔' },
   'Chombo Chaser': { tier: 'premium', className: 'flair-title-chombo', emoji: '⚡' },
   'Tsumo-nami': { tier: 'premium', className: 'flair-title-tsumonami', emoji: '🌊' },
+  // Gacha-exclusive (Winter Lanterns)
+  'Lantern Keeper': ENTRY_TITLE,
+  'Snowed-In Tenpai': MID_TITLE,
 };
 
 const ENTRY_ICON: IconStyle = { tier: 'entry', className: '' };
@@ -74,6 +77,11 @@ const ICON_STYLES: Record<string, IconStyle> = {
   '🎆': { tier: 'premium', className: 'flair-icon-firework' },
   '🌊': { tier: 'premium', className: 'flair-icon-wave' },
   '🥷': { tier: 'premium', className: 'flair-icon-ninja' },
+  // Gacha-exclusive (Winter Lanterns)
+  '🧧': ENTRY_ICON,
+  '🎏': ENTRY_ICON,
+  '🎑': MID_ICON,
+  '🐇': MID_ICON,
 };
 
 const ENTRY_COLOR: NameColorStyle = { tier: 'entry' };
@@ -110,6 +118,8 @@ const BACKDROP_STYLES: Record<string, BackdropStyle> = {
   'flair-backdrop-bamboo': MID_BACKDROP,
   'flair-backdrop-tanabata': PREMIUM_BACKDROP,
   'flair-backdrop-koi': PREMIUM_BACKDROP,
+  // Gacha-exclusive (Winter Lanterns)
+  'flair-backdrop-snowfall': PREMIUM_BACKDROP,
 };
 
 // hasOwnProperty guard: values come from the server, and a plain object lookup
