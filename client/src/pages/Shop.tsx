@@ -42,6 +42,7 @@ interface FlairItemCardProps {
   onBuy: (item: ShopItem) => void;
   onEquip: (item: ShopItem) => void;
   onHover: (item: ShopItem | null) => void;
+  bannerLabel?: string;
 }
 
 const FlairItemCard: React.FC<FlairItemCardProps> = ({
@@ -53,6 +54,7 @@ const FlairItemCard: React.FC<FlairItemCardProps> = ({
   onBuy,
   onEquip,
   onHover,
+  bannerLabel,
 }) => (
   <div
     data-testid={`flair-item-card-${item._id}`}
@@ -64,6 +66,15 @@ const FlairItemCard: React.FC<FlairItemCardProps> = ({
     <div className="mb-3">
       <FlairItemPreview item={item} />
     </div>
+
+    {item.acquisition === 'gacha' && (
+      <p className="mb-2 flex flex-wrap items-center gap-1 text-xs">
+        <span className="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 font-medium text-purple-800">
+          Gacha exclusive
+        </span>
+        {bannerLabel && <span className="text-gray-600">{bannerLabel}</span>}
+      </p>
+    )}
 
     <p className="text-xs text-gray-500 mb-4">{item.description}</p>
 
@@ -134,6 +145,11 @@ const Shop: React.FC = () => {
   // A purchase can reference a ShopItem that no longer exists; skip those.
   const ownedItems = (inventory?.purchasedItems ?? []).flatMap(p => (p.item ? [p.item] : []));
   const ownedIds = new Set(ownedItems.map(item => item._id));
+  const bannerLabelByItemId = new Map(
+    (inventory?.purchasedItems ?? []).flatMap(p =>
+      p.item && p.source?.kind === 'gacha' && p.source.label ? [[p.item._id, p.source.label] as const] : []
+    )
+  );
   const catalogIds = new Set(TABS.flatMap(tab => catalog?.[tab.key] ?? []).map(item => item._id));
   const equippedFlair = inventory?.equippedFlair ?? {
     nameColor: null,
@@ -176,7 +192,10 @@ const Shop: React.FC = () => {
   const currentItems: ShopItem[] = catalog?.[activeTab] ?? [];
   const ownedInTab = ownedItems.filter(i => i.category === activeTab);
   const earnedItems = ownedInTab.filter(i => i.acquisition === 'earned');
-  const retiredItems = ownedInTab.filter(i => i.acquisition !== 'earned' && !catalogIds.has(i._id));
+  const gachaItems = ownedInTab.filter(i => i.acquisition === 'gacha');
+  const retiredItems = ownedInTab.filter(
+    i => i.acquisition !== 'earned' && i.acquisition !== 'gacha' && !catalogIds.has(i._id)
+  );
 
   const renderCard = (item: ShopItem) => (
     <FlairItemCard
@@ -189,6 +208,7 @@ const Shop: React.FC = () => {
       onBuy={setItemToConfirm}
       onEquip={equipItem}
       onHover={setHoveredItem}
+      bannerLabel={bannerLabelByItemId.get(item._id)}
     />
   );
 
@@ -276,7 +296,7 @@ const Shop: React.FC = () => {
       </div>
 
       {/* Item grid */}
-      {currentItems.length === 0 && earnedItems.length === 0 && retiredItems.length === 0 && (
+      {currentItems.length === 0 && earnedItems.length === 0 && gachaItems.length === 0 && retiredItems.length === 0 && (
         <div className="text-center py-12 text-gray-500">No items available in this category.</div>
       )}
       {currentItems.length > 0 && (
@@ -298,9 +318,26 @@ const Shop: React.FC = () => {
         </section>
       )}
 
+      {/* Pulled from a gacha banner — equippable by their owners even after the banner ends, never buyable */}
+      {gachaItems.length > 0 && (
+        <section className={currentItems.length > 0 || earnedItems.length > 0 ? 'mt-8' : undefined}>
+          <h2 className="text-sm font-semibold text-gray-700 mb-1">Gacha exclusives</h2>
+          <p className="text-xs text-gray-500 mb-4">
+            Limited-time items from gacha banners. These cannot be bought.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {gachaItems.map(renderCard)}
+          </div>
+        </section>
+      )}
+
       {/* Owned items that are no longer sold — still equippable, never buyable */}
       {retiredItems.length > 0 && (
-        <section className={currentItems.length > 0 || earnedItems.length > 0 ? 'mt-8' : undefined}>
+        <section
+          className={
+            currentItems.length > 0 || earnedItems.length > 0 || gachaItems.length > 0 ? 'mt-8' : undefined
+          }
+        >
           <h2 className="text-sm font-semibold text-gray-700 mb-1">Owned (retired)</h2>
           <p className="text-xs text-gray-500 mb-4">
             These items are no longer sold, but you can still equip or unequip them.

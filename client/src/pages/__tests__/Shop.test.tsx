@@ -841,4 +841,107 @@ describe('Shop page', () => {
       expect(card.querySelector('.flair-title-prestige')).toBeInTheDocument();
     });
   });
+
+  describe('gacha items', () => {
+    const gachaColor = {
+      _id: 'gacha1',
+      name: 'Starlight',
+      description: 'Limited banner color',
+      category: 'nameColor',
+      cost: 0,
+      value: 'text-indigo-500',
+      tier: 'premium',
+      acquisition: 'gacha',
+      rarity: 'rare',
+      sortOrder: 0,
+      isActive: true,
+      availableUntil: '2020-01-01T00:00:00.000Z',
+    } as ShopItem;
+    const gachaSource = { kind: 'gacha' as const, refId: 'banner1', label: 'Winter Banner' };
+    const gachaInventory = (overrides: Partial<typeof mockInventory> = {}) => ({
+      ...mockInventory,
+      purchasedItems: [{ item: gachaColor, purchasedAt: '2026-01-01', source: gachaSource }],
+      ...overrides,
+    });
+
+    test('lists an owned gacha item under its own group with a badge and banner name, not as retired', () => {
+      mockShopUseApi(mockCatalog, gachaInventory());
+
+      render(<Shop />);
+
+      expect(screen.getByRole('heading', { name: /gacha exclusives/i })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /owned \(retired\)/i })).not.toBeInTheDocument();
+      const card = screen.getByTestId('flair-item-card-gacha1');
+      expect(within(card).getByText(/gacha exclusive/i)).toBeInTheDocument();
+      expect(within(card).getByText(/winter banner/i)).toBeInTheDocument();
+    });
+
+    test('still shows the gacha badge when the source has no banner name', () => {
+      mockShopUseApi(mockCatalog, gachaInventory({
+        purchasedItems: [{ item: gachaColor, purchasedAt: '2026-01-01' }],
+      }));
+
+      render(<Shop />);
+
+      const card = screen.getByTestId('flair-item-card-gacha1');
+      expect(within(card).getByText(/gacha exclusive/i)).toBeInTheDocument();
+    });
+
+    test('can equip a gacha item whose banner has ended', async () => {
+      shopApi.equip.mockReset();
+      shopApi.equip.mockResolvedValue({});
+      mockShopUseApi(mockCatalog, gachaInventory());
+
+      render(<Shop />);
+      fireEvent.click(within(screen.getByTestId('flair-item-card-gacha1')).getByRole('button', { name: /^equip$/i }));
+
+      await waitFor(() => expect(shopApi.equip).toHaveBeenCalledWith('gacha1', 'nameColor'));
+    });
+
+    test('shows an equipped gacha item as equipped', () => {
+      mockShopUseApi(mockCatalog, gachaInventory({
+        equippedFlair: { nameColor: gachaColor.value, nameIcon: null, profileBorder: null, title: null } as EquippedFlair,
+      }));
+
+      render(<Shop />);
+
+      const card = screen.getByTestId('flair-item-card-gacha1');
+      expect(within(card).getByRole('button', { name: /equipped/i })).toBeInTheDocument();
+    });
+
+    test('never shows a Buy button for a gacha item', () => {
+      mockShopUseApi(mockCatalog, gachaInventory());
+
+      render(<Shop />);
+
+      const card = screen.getByTestId('flair-item-card-gacha1');
+      expect(within(card).queryByRole('button', { name: /^buy$/i })).not.toBeInTheDocument();
+    });
+
+    test('keeps gacha, earned and retired items in separate groups', () => {
+      const retiredColor = { _id: 'retired9', name: 'Old Teal', description: 'No longer sold', category: 'nameColor', cost: 150, value: 'text-teal-600', tier: 'mid', sortOrder: 9, isActive: false } as ShopItem;
+      mockShopUseApi(mockCatalog, gachaInventory({
+        purchasedItems: [
+          { item: gachaColor, purchasedAt: '2026-01-01', source: gachaSource },
+          { item: retiredColor, purchasedAt: '2026-01-01' },
+        ],
+      }));
+
+      render(<Shop />);
+
+      expect(screen.getByRole('heading', { name: /gacha exclusives/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /owned \(retired\)/i })).toBeInTheDocument();
+      expect(within(screen.getByTestId('flair-item-card-retired9')).queryByText(/gacha exclusive/i)).not.toBeInTheDocument();
+    });
+
+    test('only shows gacha items that belong to the active tab', () => {
+      mockShopUseApi(mockCatalog, gachaInventory());
+
+      render(<Shop />);
+      fireEvent.click(screen.getByRole('button', { name: /titles/i }));
+
+      expect(screen.queryByRole('heading', { name: /gacha exclusives/i })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('flair-item-card-gacha1')).not.toBeInTheDocument();
+    });
+  });
 });
