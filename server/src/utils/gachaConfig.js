@@ -21,8 +21,10 @@ const PAID_PULL_COST = 25;
 // Tickets granted when a pull lands on an item the user already owns.
 const DUPLICATE_TICKETS_BY_RARITY = Object.freeze({ common: 1, rare: 3, epic: 8 });
 
-// Tickets required to choose an item of that rarity from the current banner.
-const TICKET_REDEMPTION_COST_BY_RARITY = Object.freeze({ common: 5, rare: 15, epic: 40 });
+// Tickets required to choose an item of that rarity from the current banner. Set to 10x the
+// duplicate-ticket amount for every rarity, so a free daily pull plus carried-over tickets cannot
+// complete a banner too easily (OQ-6; raised from 5/15/40).
+const TICKET_REDEMPTION_COST_BY_RARITY = Object.freeze({ common: 10, rare: 30, epic: 80 });
 
 // Display-safe subset for the public banner route. Returns fresh copies so callers cannot
 // mutate the shared config.
