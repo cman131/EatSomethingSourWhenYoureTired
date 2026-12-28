@@ -27,6 +27,7 @@ import RoundTimer from './pages/RoundTimer';
 import Points from './pages/Points';
 import AdminPointsAdjustment from './pages/AdminPointsAdjustment';
 import Shop from './pages/Shop';
+import Gacha from './pages/Gacha';
 
 function App() {
   return (
@@ -53,6 +54,7 @@ function App() {
                 <Route path="/points" element={<Points />} />
                 <Route path="/admin/points" element={<AdminPointsAdjustment />} />
                 <Route path="/shop" element={<Shop />} />
+                <Route path="/gacha" element={<Gacha />} />
                 <Route path="/resources" element={<Resources />} />
                 <Route path="/penalties" element={<PenaltiesSearch />} />
                 <Route path="/calculator" element={<ScoreCalculator />} />
