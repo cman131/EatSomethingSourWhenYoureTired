@@ -905,6 +905,77 @@ describe('earned items and availability windows', () => {
     expect((await User.findById(user._id)).purchasedItems).toHaveLength(0);
   });
 
+  test('GET /api/shop hides gacha items', async () => {
+    await createItem('gacha', { acquisition: 'gacha', rarity: 'epic', cost: 0 });
+    await createItem('bought-alongside-gacha');
+
+    const names = await listedNames();
+
+    expect(names).toContain('test-shop-route-bought-alongside-gacha');
+    expect(names).not.toContain('test-shop-route-gacha');
+  });
+
+  test('GET /api/shop still lists a legacy item with no acquisition field', async () => {
+    await ShopItem.collection.insertOne({
+      name: 'test-shop-route-legacy-listed',
+      description: 'Legacy row',
+      category: 'title',
+      cost: 100,
+      value: 'test-shop-route-legacy-listed',
+      tier: 'entry',
+      isActive: true,
+    });
+
+    expect(await listedNames()).toContain('test-shop-route-legacy-listed');
+  });
+
+  test('POST /purchase rejects a gacha item and does not charge', async () => {
+    const gacha = await createItem('gacha-buy', { acquisition: 'gacha', rarity: 'common', cost: 0 });
+
+    const res = await request(app).post('/api/shop/purchase').send({ itemId: gacha._id.toString() });
+
+    expect(res.status).toBe(404);
+    const unchanged = await User.findById(user._id);
+    expect(unchanged.pointsBalance).toBe(500);
+    expect(unchanged.purchasedItems).toHaveLength(0);
+  });
+
+  test('POST /purchase still sells a legacy item with no acquisition field', async () => {
+    await ShopItem.collection.insertOne({
+      name: 'test-shop-route-legacy-buy',
+      description: 'Legacy row',
+      category: 'title',
+      cost: 100,
+      value: 'test-shop-route-legacy-buy',
+      tier: 'entry',
+      isActive: true,
+    });
+    const legacy = await ShopItem.findOne({ name: 'test-shop-route-legacy-buy' });
+
+    const res = await request(app).post('/api/shop/purchase').send({ itemId: legacy._id.toString() });
+
+    expect(res.status).toBe(200);
+    expect((await User.findById(user._id)).purchasedItems).toHaveLength(1);
+  });
+
+  test('an owner keeps a retired, expired gacha item in inventory and can equip it', async () => {
+    const gacha = await createItem('gacha-owned', {
+      acquisition: 'gacha',
+      rarity: 'rare',
+      cost: 0,
+      isActive: false,
+      availableUntil: inDays(-1),
+    });
+    await User.findByIdAndUpdate(user._id, { $push: { purchasedItems: { item: gacha._id } } });
+
+    const inventory = await request(app).get('/api/shop/inventory');
+    const equip = await request(app).post('/api/shop/equip').send({ itemId: gacha._id.toString(), slot: 'title' });
+
+    expect(inventory.body.data.purchasedItems.map(p => p.item.name)).toContain('test-shop-route-gacha-owned');
+    expect(equip.status).toBe(200);
+    expect((await User.findById(user._id)).equippedFlair.title).toBe('test-shop-route-gacha-owned');
+  });
+
   test('POST /purchase rejects an expired item and does not charge', async () => {
     const expired = await createItem('expired-buy', { availableUntil: inDays(-1) });
 
@@ -956,6 +1027,45 @@ describe('POST /api/shop/seed and earned items', () => {
 
     expect(res.status).toBe(200);
     expect((await ShopItem.findById(earned._id)).isActive).toBe(true);
+  });
+
+  test('leaves gacha items active and untouched', async () => {
+    const gacha = await ShopItem.create({
+      name: 'test-shop-route-seed-gacha',
+      description: 'Gacha',
+      category: 'title',
+      cost: 0,
+      value: 'test-shop-route-seed-gacha',
+      acquisition: 'gacha',
+      rarity: 'epic',
+    });
+
+    const res = await seedAsAdmin();
+
+    expect(res.status).toBe(200);
+    const after = await ShopItem.findById(gacha._id);
+    expect(after.isActive).toBe(true);
+    expect(after.acquisition).toBe('gacha');
+    expect(after.rarity).toBe('epic');
+  });
+
+  test('does not overwrite a gacha item that shares a name with a catalog item', async () => {
+    const gacha = await ShopItem.create({
+      name: 'Jade Green',
+      description: 'Gacha lookalike',
+      category: 'nameColor',
+      cost: 0,
+      value: 'gacha-jade',
+      acquisition: 'gacha',
+      rarity: 'common',
+    });
+
+    await seedAsAdmin();
+
+    const after = await ShopItem.findById(gacha._id);
+    expect(after.cost).toBe(0);
+    expect(after.value).toBe('gacha-jade');
+    await ShopItem.deleteOne({ _id: gacha._id });
   });
 
   test('still deactivates shop items that are not in the catalog, including legacy rows without acquisition', async () => {

@@ -119,6 +119,65 @@ describe('ShopItem acquisition fields', () => {
     })).rejects.toThrow(/acquisition/);
   });
 
+  test('accepts a gacha item with a valid rarity', async () => {
+    const item = await ShopItem.create({
+      name: 'test-shop-acq-gacha',
+      description: 'Gacha',
+      category: 'title',
+      cost: 0,
+      value: 'test-shop-acq-gacha',
+      acquisition: 'gacha',
+      rarity: 'rare',
+    });
+
+    expect(item.acquisition).toBe('gacha');
+    expect(item.rarity).toBe('rare');
+  });
+
+  test('rejects a gacha item with an unknown rarity', async () => {
+    await expect(ShopItem.create({
+      name: 'test-shop-acq-gacha-bad-rarity',
+      description: 'Bad rarity',
+      category: 'title',
+      cost: 0,
+      value: 'test-shop-acq-gacha-bad-rarity',
+      acquisition: 'gacha',
+      rarity: 'mythic',
+    })).rejects.toThrow(/rarity/);
+  });
+
+  test('rejects a gacha item with no rarity', async () => {
+    await expect(ShopItem.create({
+      name: 'test-shop-acq-gacha-no-rarity',
+      description: 'No rarity',
+      category: 'title',
+      cost: 0,
+      value: 'test-shop-acq-gacha-no-rarity',
+      acquisition: 'gacha',
+    })).rejects.toThrow(/rarity/);
+  });
+
+  test('leaves rarity absent on shop and earned items', async () => {
+    const shop = await ShopItem.create({
+      name: 'test-shop-acq-no-rarity-shop',
+      description: 'Shop',
+      category: 'title',
+      cost: 50,
+      value: 'test-shop-acq-no-rarity-shop',
+    });
+    const earned = await ShopItem.create({
+      name: 'test-shop-acq-no-rarity-earned',
+      description: 'Earned',
+      category: 'title',
+      cost: 0,
+      value: 'test-shop-acq-no-rarity-earned',
+      acquisition: 'earned',
+    });
+
+    expect(shop.rarity).toBeUndefined();
+    expect(earned.rarity).toBeUndefined();
+  });
+
   test('enforces a unique sourceKey but allows many items without one', async () => {
     await ShopItem.init();
     const base = { description: 'Dup', category: 'title', cost: 0, tier: 'prestige', acquisition: 'earned' };

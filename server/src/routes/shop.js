@@ -1,7 +1,13 @@
 const express = require('express');
 const ShopItem = require('../models/ShopItem');
 const User = require('../models/User');
-const { purchaseItem, isPurchasable, purchasableItemsFilter, PurchaseFailure } = require('../utils/shopService');
+const {
+  purchaseItem,
+  isPurchasable,
+  purchasableItemsFilter,
+  shopAcquisitionFilter,
+  PurchaseFailure,
+} = require('../utils/shopService');
 const {
   MAX_FLAIR_LOADOUTS,
   validateLoadoutSlots,
@@ -277,17 +283,17 @@ router.post('/seed', async (req, res) => {
 
     const catalogNames = SHOP_CATALOG.map(item => item.name);
 
-    // Deactivate shop items no longer in the catalog. Earned items are created at grant time and
-    // are never part of the catalog, so they are left alone.
+    // Deactivate shop items no longer in the catalog. Earned and gacha items are created outside
+    // the catalog, so only shop items (including legacy rows with no acquisition) are touched.
     await ShopItem.updateMany(
-      { name: { $nin: catalogNames }, acquisition: { $ne: 'earned' } },
+      { name: { $nin: catalogNames }, acquisition: shopAcquisitionFilter() },
       { $set: { isActive: false } }
     );
 
     const results = await Promise.all(
       SHOP_CATALOG.map(({ name, category, cost, tier, description, value, sortOrder, availableFrom, availableUntil }) =>
         ShopItem.findOneAndUpdate(
-          { name, acquisition: { $ne: 'earned' } },
+          { name, acquisition: shopAcquisitionFilter() },
           {
             $set: {
               cost,
