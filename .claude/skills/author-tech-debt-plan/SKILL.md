@@ -43,7 +43,7 @@ Present the draft to the user before writing.
 
 Derive a kebab-case slug from the title (match the style of existing filenames in `docs/tech-debt/` — e.g. `game-verification-race-condition.md`, `ranked-season-hardcoded-90-days.md`).
 
-Write directly to: `docs/tech-debt/<slug>.md` — do not create subdirectories.
+Write directly to: `docs/tech-debt/<slug>.md` — single plans live flat; do not create subdirectories. The only exception is plans generated from a PRD, which `/prd-to-tech-debt-plan` places in `docs/tech-debt/<prd-slug>/NN-<slug>.md`. If the work is a slice of a whole PRD, suggest that skill instead.
 
 ### Step 5 — Report
 
@@ -62,4 +62,4 @@ The full template is at `tech-debt-template.md` in this skill directory. Use it 
 - **Vague Summary** — "the UI is bad" is not a summary; name the specific component, behavior, and consequence
 - **Missing file:line references** — every claim in `## Problem Details` needs a real file path and line
 - **Overly prescriptive Suggested Fix** — describe what to change, not how to build it from scratch; leave room for implementation judgment
-- **Creating subfolders** — plans live flat in `docs/tech-debt/`; do not categorize into subdirectories
+- **Creating subfolders** — single plans live flat in `docs/tech-debt/`; do not categorize into subdirectories. PRD-derived folders are created only by `/prd-to-tech-debt-plan`
