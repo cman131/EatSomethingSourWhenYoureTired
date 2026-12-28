@@ -138,6 +138,11 @@ describe('Points page', () => {
     expect(screen.getByText('Deus Ex Machina')).toBeInTheDocument();
   });
 
+  test('renders the label for gacha_pull as Gacha Pull', () => {
+    renderLoaded(historyWith([transaction({ _id: 'tx-gp', type: 'gacha_pull', amount: -100 })]));
+    expect(screen.getByText('Gacha Pull')).toBeInTheDocument();
+  });
+
   test('closes the help modal when the X button is clicked', () => {
     renderLoaded();
     fireEvent.click(screen.getByRole('button', { name: /how to earn points/i }));
