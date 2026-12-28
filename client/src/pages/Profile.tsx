@@ -137,9 +137,14 @@ const Profile: React.FC = () => {
           {isOwnProfile ? 'Profile' : `${user.displayName}'s Profile`}
         </h1>
         {currentUser?.isAdmin && (
-          <Link to={`/admin/points?userId=${profileUserId}`} className="btn-secondary">
-            Adjust Points
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/admin/gacha-claims" className="btn-secondary">
+              Gacha Claims
+            </Link>
+            <Link to={`/admin/points?userId=${profileUserId}`} className="btn-secondary">
+              Adjust Points
+            </Link>
+          </div>
         )}
       </div>
 

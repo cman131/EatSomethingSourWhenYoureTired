@@ -26,6 +26,7 @@ import PenaltiesSearch from './pages/PenaltiesSearch';
 import RoundTimer from './pages/RoundTimer';
 import Points from './pages/Points';
 import AdminPointsAdjustment from './pages/AdminPointsAdjustment';
+import AdminGachaClaims from './pages/AdminGachaClaims';
 import Shop from './pages/Shop';
 import Gacha from './pages/Gacha';
 
@@ -53,6 +54,7 @@ function App() {
                 <Route path="/ranked" element={<RankedLeague />} />
                 <Route path="/points" element={<Points />} />
                 <Route path="/admin/points" element={<AdminPointsAdjustment />} />
+                <Route path="/admin/gacha-claims" element={<AdminGachaClaims />} />
                 <Route path="/shop" element={<Shop />} />
                 <Route path="/gacha" element={<Gacha />} />
                 <Route path="/resources" element={<Resources />} />
