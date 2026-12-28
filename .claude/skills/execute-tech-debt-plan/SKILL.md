@@ -12,7 +12,7 @@ Drives a tech-debt plan document from `New` to `Complete` while managing the `##
 `$ARGUMENTS` — optional path to a doc under `docs/tech-debt/`. Example:
 
 ```
-docs/tech-debt/ranked-league/ranked-season-hardcoded-90-days.md
+docs/tech-debt/ranked-season-hardcoded-90-days.md
 ```
 
 If no path is given, the skill finds one for you.
@@ -24,7 +24,7 @@ If no path is given, the skill finds one for you.
 **Path provided:** Use it directly.
 
 **No path provided:**
-1. Glob `docs/tech-debt/**/*.md`
+1. Glob `docs/tech-debt/**/*.md` (plans live flat in `docs/tech-debt/`; the recursive glob also catches any legacy plans still in subfolders)
 2. Read `## State` from each file
 3. Collect all docs where state is `New`
 4. If ≤10 results: present them via `AskUserQuestion` as selectable options
@@ -58,8 +58,8 @@ This single-line edit is the only modification made to the document before imple
 Then commit and push it **before continuing**, so the `InProgress` claim is visible on the remote and is part of `HEAD` when the worktree is created in Step 5:
 
 ```bash
-git add docs/tech-debt/<area>/<filename>
-git commit -m "docs: start tech-debt <area>/<filename>"
+git add <resolved-path>
+git commit -m "docs: start tech-debt <filename>"
 git push
 ```
 
@@ -73,7 +73,7 @@ Invoke `superpowers:using-superpowers` via the `Skill` tool with this prompt:
 
 > **Before doing anything else, invoke `superpowers:using-git-worktrees` to create an isolated workspace for this tech-debt fix.**
 >
-> Implement the tech-debt plan at `<resolved-path>`. Its `## State` has been set to `InProgress` and that change is already committed and pushed. Read the full document — pay particular attention to `## Problem Details`, `## Suggested Fix`, and `## Related Files`. Use whatever superpowers apply (brainstorming, TDD, systematic-debugging, etc.) to complete the fix described in `## Suggested Fix`. **When `superpowers:finishing-a-development-branch` asks how to integrate the work, always choose: merge locally to master (do not open a PR, and do not push the implementation or completion commits — only the initial `InProgress` commit has been pushed). After the merge, remove the worktree using `git worktree remove <worktree-path>` (or `ExitWorktree` if the native tool is available). Your final four actions after all work is complete must be: (1) edit `<resolved-path>` and change `## State` from `InProgress` to `Complete`; (2) move `<resolved-path>` to `docs/completed-tech-debt/<area>/<filename>` (same subdirectory name, same filename), creating the destination directory if it doesn't exist; (3) commit the document state change and file relocation with a message like `docs: complete tech-debt <area>/<filename>`; (4) remove the worktree with `git worktree remove <worktree-path>` (or `ExitWorktree` if the native tool is available) — do this last so the worktree branch is merged and all commits are preserved before cleanup.**
+> Implement the tech-debt plan at `<resolved-path>`. Its `## State` has been set to `InProgress` and that change is already committed and pushed. Read the full document — pay particular attention to `## Problem Details`, `## Suggested Fix`, and `## Related Files`. Use whatever superpowers apply (brainstorming, TDD, systematic-debugging, etc.) to complete the fix described in `## Suggested Fix`. **When `superpowers:finishing-a-development-branch` asks how to integrate the work, always choose: merge locally to master (do not open a PR, and do not push the implementation or completion commits — only the initial `InProgress` commit has been pushed). After the merge, remove the worktree using `git worktree remove <worktree-path>` (or `ExitWorktree` if the native tool is available). Your final four actions after all work is complete must be: (1) edit `<resolved-path>` and change `## State` from `InProgress` to `Complete`; (2) move `<resolved-path>` to `docs/completed-tech-debt/<filename>` (same filename, no subdirectory), creating `docs/completed-tech-debt/` if it doesn't exist; (3) commit the document state change and file relocation with a message like `docs: complete tech-debt <filename>`; (4) remove the worktree with `git worktree remove <worktree-path>` (or `ExitWorktree` if the native tool is available) — do this last so the worktree branch is merged and all commits are preserved before cleanup.**
 
 > **Why this matters:** The `execute-tech-debt-plan` wrapper that set the state to `InProgress` cannot resume after a multi-turn workflow — this delegation is not a coroutine. You are responsible for the final state update, file move, and worktree removal.
 
@@ -85,16 +85,16 @@ This step runs only if the implementation did not complete the final actions its
    - If already `Complete`: proceed to location check.
    - If still `InProgress`: edit the document to replace `InProgress` → `Complete`.
 
-2. **Location check:** If the file is still under `docs/tech-debt/`, move it to `docs/completed-tech-debt/<area>/<filename>`, creating the destination subdirectory if it doesn't exist:
+2. **Location check:** If the file is still under `docs/tech-debt/`, move it to `docs/completed-tech-debt/<filename>`, creating the destination directory if it doesn't exist:
    ```bash
-   mkdir -p docs/completed-tech-debt/<area>
-   mv docs/tech-debt/<area>/<filename> docs/completed-tech-debt/<area>/<filename>
+   mkdir -p docs/completed-tech-debt
+   mv <resolved-path> docs/completed-tech-debt/<filename>
    ```
 
 3. **Commit check:** If the state change and/or file move have not already been committed, stage and commit them:
    ```bash
-   git add docs/tech-debt/<area>/<filename> docs/completed-tech-debt/<area>/<filename>
-   git commit -m "docs: complete tech-debt <area>/<filename>"
+   git add <resolved-path> docs/completed-tech-debt/<filename>
+   git commit -m "docs: complete tech-debt <filename>"
    ```
 
 **On abort or unrecoverable failure:** Leave `State` as `InProgress` and the file in place. Report what was done and what remains so the plan can be resumed later with `/execute-tech-debt-plan <path>`.
@@ -104,14 +104,14 @@ This step runs only if the implementation did not complete the final actions its
 One-line summary:
 
 ```
-✓ docs/completed-tech-debt/<area>/<file>.md → Complete
+✓ docs/completed-tech-debt/<file>.md → Complete
   Changed: <brief description of what was fixed>
 ```
 
 Or, if aborted:
 
 ```
-⚠ docs/tech-debt/<area>/<file>.md → InProgress (incomplete)
+⚠ <resolved-path> → InProgress (incomplete)
   Done: <what was completed>
   Remaining: <what was not completed>
 ```

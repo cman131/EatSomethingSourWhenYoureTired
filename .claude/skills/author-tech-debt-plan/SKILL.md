@@ -25,24 +25,7 @@ Use `Grep`, `Glob`, and `Read` to locate the affected files and understand the p
 
 Do not rely on assumptions — every `## Problem Details` entry must cite an actual file and line number.
 
-### Step 3 — Choose the area
-
-Ask the user which subdirectory under `docs/tech-debt/` this belongs in:
-
-| Area | When to use |
-|------|-------------|
-| `auth` | Authentication, JWT handling, login/register flows, token refresh |
-| `games` | Game submission, verification, scoring, game history |
-| `tournaments` | Tournament registration, waitlist, game submission phase, admin tools |
-| `users` | User profiles, cumulative stats, player search |
-| `ranked-league` | Ranked ladder, points calculation, season logic, rolling windows |
-| `resources` | Score calculator, discard/decision quizzes, penalties search |
-| `ui` | Frontend components, layout, UX issues not specific to a single feature |
-| *(new folder)* | Ask the user for a name if none of the above fits |
-
-Use `AskUserQuestion` with these as selectable options plus "Other (new folder)".
-
-### Step 4 — Draft the document
+### Step 3 — Draft the document
 
 Fill in `tech-debt-template.md` from this skill directory:
 
@@ -56,17 +39,17 @@ Fill in `tech-debt-template.md` from this skill directory:
 
 Present the draft to the user before writing.
 
-### Step 5 — Write the file
+### Step 4 — Write the file
 
-Derive a kebab-case slug from the title (match the style of existing filenames in the same subdirectory — e.g. `game-verification-race-condition.md`, `ranked-season-hardcoded-90-days.md`).
+Derive a kebab-case slug from the title (match the style of existing filenames in `docs/tech-debt/` — e.g. `game-verification-race-condition.md`, `ranked-season-hardcoded-90-days.md`).
 
-Write to: `docs/tech-debt/<area>/<slug>.md`
+Write directly to: `docs/tech-debt/<slug>.md` — do not create subdirectories.
 
-### Step 6 — Report
+### Step 5 — Report
 
 ```
-✓ Created docs/tech-debt/<area>/<slug>.md
-  Run /execute-tech-debt-plan docs/tech-debt/<area>/<slug>.md to implement it.
+✓ Created docs/tech-debt/<slug>.md
+  Run /execute-tech-debt-plan docs/tech-debt/<slug>.md to implement it.
 ```
 
 ## Template
@@ -79,4 +62,4 @@ The full template is at `tech-debt-template.md` in this skill directory. Use it 
 - **Vague Summary** — "the UI is bad" is not a summary; name the specific component, behavior, and consequence
 - **Missing file:line references** — every claim in `## Problem Details` needs a real file path and line
 - **Overly prescriptive Suggested Fix** — describe what to change, not how to build it from scratch; leave room for implementation judgment
-- **Wrong area** — `games` is for submission/verification/scoring logic; layout or UX issues go in `ui` or the relevant feature area
+- **Creating subfolders** — plans live flat in `docs/tech-debt/`; do not categorize into subdirectories
