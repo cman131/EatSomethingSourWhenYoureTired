@@ -135,6 +135,26 @@ describe('reconcilePoints', () => {
     expect(updated.pointsBalance).toBe(10);
   });
 
+  test('treats a gacha_pull row like any other spend', async () => {
+    await PointTransaction.create({ user: user._id, type: 'game_placement_1', amount: 100 });
+    await PointTransaction.create({ user: user._id, type: 'gacha_pull', amount: -40 });
+    await User.findByIdAndUpdate(user._id, { pointsBalance: 60, totalPointsEarned: 100 });
+
+    const result = await reconcilePoints();
+
+    expect(findOwnMismatch(result)).toBeUndefined();
+  });
+
+  test('reports drift when a gacha_pull debit has no matching balance change', async () => {
+    await PointTransaction.create({ user: user._id, type: 'game_placement_1', amount: 100 });
+    await PointTransaction.create({ user: user._id, type: 'gacha_pull', amount: -40 });
+    await User.findByIdAndUpdate(user._id, { pointsBalance: 100, totalPointsEarned: 100 });
+
+    const result = await reconcilePoints();
+
+    expect(findOwnMismatch(result)).toMatchObject({ ledgerBalance: 60, balanceDrift: 40, earnedDrift: 0 });
+  });
+
   test('does not report this user when its counters already agree with the ledger', async () => {
     await PointTransaction.create({ user: user._id, type: 'game_placement_1', amount: 10 });
     await User.findByIdAndUpdate(user._id, { pointsBalance: 10, totalPointsEarned: 10 });

@@ -160,6 +160,12 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  // Gacha tickets: a separate currency from points, only ever granted by the gacha services.
+  ticketBalance: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
   // Updated at most once per calendar week (see middleware/auth.js) — the "visited the site"
   // signal for the weekly streak bonus (see utils/weeklyStreakService.js).
   lastActiveAt: {
@@ -169,9 +175,9 @@ const userSchema = new mongoose.Schema({
   purchasedItems: [{
     item: { type: mongoose.Schema.Types.ObjectId, ref: 'ShopItem' },
     purchasedAt: { type: Date, default: Date.now },
-    // Only set for earned items: which event granted it.
+    // Only set for earned and gacha items: which event granted it. For `gacha`, refId is the banner id and label the banner name.
     source: {
-      kind: { type: String, enum: ['tournament', 'ranked_season'] },
+      kind: { type: String, enum: ['tournament', 'ranked_season', 'gacha'] },
       refId: { type: mongoose.Schema.Types.ObjectId },
       label: { type: String },
     },

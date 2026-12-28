@@ -19,6 +19,7 @@ const POINT_TRANSACTION_TYPES = [
   'ranked_league_placement_2',
   'ranked_league_placement_3',
   'shop_purchase',
+  'gacha_pull',        // paid banner pull; metadata.bannerId is the banner, metadata.itemId the item pulled
   'admin_adjustment',
   'quiz_completed',
   'weekly_streak_bonus',
@@ -45,6 +46,7 @@ const pointTransactionSchema = new mongoose.Schema({
     gameId: { type: mongoose.Schema.Types.ObjectId, ref: 'Game', default: null },
     tournamentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Tournament', default: null },
     leagueId: { type: mongoose.Schema.Types.ObjectId, ref: 'RankedLeague', default: null },
+    bannerId: { type: mongoose.Schema.Types.ObjectId, ref: 'GachaBanner', default: null },
     placement: { type: Number, default: null },
     groupKey: { type: String, default: null },
     // Set only on a game_points_reversal row: the original transaction it negates.

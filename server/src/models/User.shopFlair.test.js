@@ -140,6 +140,51 @@ describe('User pointsBalance', () => {
   });
 });
 
+describe('User ticketBalance', () => {
+  const buildUser = fields => new User({
+    displayName: 'test-flair-tickets',
+    email: 'test-flair-tickets@example.com',
+    password: 'password123',
+    clubAffiliation: 'Charleston',
+    ...fields,
+  });
+
+  test('defaults to zero', () => {
+    expect(buildUser({}).ticketBalance).toBe(0);
+  });
+
+  test('rejects a negative balance', async () => {
+    await expect(buildUser({ ticketBalance: -1 }).validate()).rejects.toThrow(/ticketBalance/);
+  });
+
+  test('accepts a positive balance', async () => {
+    await expect(buildUser({ ticketBalance: 3 }).validate()).resolves.toBeUndefined();
+  });
+});
+
+describe('User purchasedItems gacha source', () => {
+  const buildWithSource = source => new User({
+    displayName: 'test-flair-gacha-source',
+    email: 'test-flair-gacha-source@example.com',
+    password: 'password123',
+    clubAffiliation: 'Charleston',
+    purchasedItems: [{ item: new mongoose.Types.ObjectId(), source }],
+  });
+
+  test('accepts a gacha source carrying the banner id and name', async () => {
+    const bannerId = new mongoose.Types.ObjectId();
+    const user = buildWithSource({ kind: 'gacha', refId: bannerId, label: 'Spring Banner' });
+
+    await expect(user.validate()).resolves.toBeUndefined();
+    expect(user.purchasedItems[0].source.refId.toString()).toBe(bannerId.toString());
+    expect(user.purchasedItems[0].source.label).toBe('Spring Banner');
+  });
+
+  test('still rejects an unknown source kind', async () => {
+    await expect(buildWithSource({ kind: 'lottery' }).validate()).rejects.toThrow(/source/);
+  });
+});
+
 describe('User flair fields', () => {
   test('new user has empty purchasedItems and null equippedFlair', async () => {
     const user = await User.create({

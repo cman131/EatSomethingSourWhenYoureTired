@@ -91,3 +91,34 @@ describe('weekly_streak_bonus transactions', () => {
     ).resolves.toBeTruthy();
   });
 });
+
+describe('gacha_pull transactions', () => {
+  test('accepts the type and persists metadata.bannerId alongside the pulled item', async () => {
+    const bannerId = new mongoose.Types.ObjectId();
+    const itemId = new mongoose.Types.ObjectId();
+
+    const created = await PointTransaction.create({
+      user: user._id, type: 'gacha_pull', amount: -100, metadata: { bannerId, itemId },
+    });
+
+    const reloaded = await PointTransaction.findById(created._id).lean();
+    expect(reloaded.type).toBe('gacha_pull');
+    expect(reloaded.metadata.bannerId.toString()).toBe(bannerId.toString());
+    expect(reloaded.metadata.itemId.toString()).toBe(itemId.toString());
+  });
+
+  test('defaults metadata.bannerId to null on other transaction types', async () => {
+    const created = await PointTransaction.create({ user: user._id, type: 'shop_purchase', amount: -10 });
+
+    expect(created.metadata.bannerId).toBeNull();
+  });
+
+  test('allows repeated pulls of the same banner by one user', async () => {
+    const bannerId = new mongoose.Types.ObjectId();
+    await PointTransaction.create({ user: user._id, type: 'gacha_pull', amount: -100, metadata: { bannerId } });
+
+    await expect(
+      PointTransaction.create({ user: user._id, type: 'gacha_pull', amount: -100, metadata: { bannerId } })
+    ).resolves.toBeTruthy();
+  });
+});
