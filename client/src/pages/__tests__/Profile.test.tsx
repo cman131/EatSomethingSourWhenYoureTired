@@ -90,6 +90,19 @@ describe('Profile page admin points link', () => {
 
     expect(screen.queryByRole('link', { name: /adjust points/i })).not.toBeInTheDocument();
   });
+
+  test('shows a "Gacha Claims" link only when the viewer is an admin', () => {
+    setup({ currentUser: { _id: 'admin-1' }, isAdmin: true });
+    const { unmount } = render(<Profile />);
+
+    expect(screen.getByRole('link', { name: /gacha claims/i })).toHaveAttribute('href', '/admin/gacha-claims');
+    unmount();
+
+    setup({ currentUser: { _id: 'member-1' }, isAdmin: false });
+    render(<Profile />);
+
+    expect(screen.queryByRole('link', { name: /gacha claims/i })).not.toBeInTheDocument();
+  });
 });
 
 describe('Profile page backdrop', () => {
