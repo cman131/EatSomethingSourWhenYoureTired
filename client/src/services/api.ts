@@ -822,7 +822,9 @@ export interface ShopItem {
   previewCss?: string | null;
   sortOrder: number;
   isActive: boolean;
-  acquisition?: 'shop' | 'earned';
+  acquisition?: 'shop' | 'earned' | 'gacha';
+  // Banner grouping tier; only set on gacha items.
+  rarity?: GachaRarity;
   availableUntil?: string | null;
 }
 
@@ -848,9 +850,17 @@ export type ShowcaseEntry =
 // Mirrors SHOWCASE_STAT_KEYS in server/src/utils/showcaseService.js.
 export type ShowcaseStatKey = 'gamesWon' | 'gamesPlayed' | 'highestScore' | 'averageScore';
 
+// Which event granted an earned or gacha item. For `gacha`, refId is the banner id and label the banner name.
+export interface PurchasedItemSource {
+  kind: 'tournament' | 'ranked_season' | 'gacha';
+  refId?: string;
+  label?: string;
+}
+
 export interface PurchasedItem {
   item: ShopItem;
   purchasedAt: string;
+  source?: PurchasedItemSource;
 }
 
 // Same explicit-fields shape as EquippedFlair (rather than a mapped type over FlairCategory), since
@@ -928,6 +938,110 @@ export const shopApi = {
     return apiRequest<ApiResponse<{ count: number }>>('/shop/seed', {
       method: 'POST',
     });
+  },
+};
+
+// Rarity names and odds are configured server-side (gachaConfig.js), so the client treats them as
+// opaque strings and takes their order from `GachaConfig.rarities`.
+export type GachaRarity = string;
+
+// Mirrors getPublicGachaConfig() in server/src/utils/gachaConfig.js.
+export interface GachaConfig {
+  rarities: GachaRarity[];
+  odds: Record<GachaRarity, number>;
+  paidPullCost: number;
+  duplicateTicketsByRarity: Record<GachaRarity, number>;
+  ticketRedemptionCostByRarity: Record<GachaRarity, number>;
+}
+
+// Mirrors toItemResponse() in server/src/routes/gacha.js. Note the key is `id`, not `_id`.
+export interface GachaItem {
+  id: string;
+  name: string;
+  description: string;
+  category: FlairCategory;
+  value: string;
+  rarity: GachaRarity;
+  tier: ShopItem['tier'] | null;
+  previewCss: string | null;
+}
+
+export interface GachaBanner {
+  id: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  timeRemainingMs: number;
+  itemsByRarity: Array<{ rarity: GachaRarity; items: GachaItem[] }>;
+}
+
+// `banner` is null between banners, in which case `nextBannerStartsAt` is set (or null if none is
+// scheduled). The balance and free-pull fields are present only for a signed-in member, and the
+// free-pull fields only while a banner is running.
+export interface GachaBannerPayload {
+  banner: GachaBanner | null;
+  config: GachaConfig;
+  nextBannerStartsAt?: string | null;
+  pointsBalance?: number;
+  ticketBalance?: number;
+  freePullAvailable?: boolean;
+  nextFreePullAt?: string;
+}
+
+export interface GachaPullResult {
+  item: GachaItem;
+  rarity: GachaRarity;
+  isDuplicate: boolean;
+  ticketsGranted: number;
+  nextFreePullAt?: string;
+}
+
+export interface GachaRedemptionResult {
+  item: GachaItem;
+  rarity: GachaRarity;
+  ticketsSpent: number;
+}
+
+export interface GachaClaimCounts {
+  daily: Array<{ day: string; claimers: number }>;
+  weekly: Array<{ weekStart: string; claimers: number }>;
+}
+
+// Club-day range keys are inclusive YYYY-MM-DD strings.
+export interface GachaClaimRange {
+  from: string;
+  to: string;
+}
+
+// getBanner is open to visitors, so the page decides whether to call the member routes; like the rest
+// of the service layer this never redirects on a 401.
+export const gachaApi = {
+  getBanner: async () => {
+    return apiRequest<ApiResponse<GachaBannerPayload>>('/gacha/banner');
+  },
+
+  claimFreePull: async () => {
+    return apiRequest<ApiResponse<GachaPullResult>>('/gacha/pull/free', {
+      method: 'POST',
+    });
+  },
+
+  buyPull: async () => {
+    return apiRequest<ApiResponse<GachaPullResult>>('/gacha/pull/paid', {
+      method: 'POST',
+    });
+  },
+
+  redeem: async (itemId: string) => {
+    return apiRequest<ApiResponse<GachaRedemptionResult>>('/gacha/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ itemId }),
+    });
+  },
+
+  getClaimCounts: async ({ from, to }: GachaClaimRange) => {
+    const params = new URLSearchParams({ from, to });
+    return apiRequest<ApiResponse<GachaClaimCounts>>(`/gacha/admin/claims?${params.toString()}`);
   },
 };
 
