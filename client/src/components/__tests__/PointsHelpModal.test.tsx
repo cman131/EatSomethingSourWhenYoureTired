@@ -9,10 +9,35 @@ jest.mock('../../hooks/useApi', () => ({
 
 jest.mock('../../services/api', () => ({
   pointsApi: { getConfig: jest.fn() },
+  gachaApi: { getBanner: jest.fn() },
 }));
 
 const { useApi } = require('../../hooks/useApi');
-const { pointsApi } = require('../../services/api');
+const { pointsApi, gachaApi } = require('../../services/api');
+
+type ApiState = { data: unknown; loading: boolean; error: string | null };
+
+const mockGachaConfig = {
+  rarities: ['common', 'rare', 'epic'],
+  odds: { common: 0.7, rare: 0.25, epic: 0.05 },
+  paidPullCost: 25,
+  duplicateTicketsByRarity: { common: 1, rare: 3, epic: 8 },
+  ticketRedemptionCostByRarity: { common: 10, rare: 30, epic: 80 },
+};
+
+// The modal makes two useApi calls: points config and the gacha banner payload (which carries the
+// public gacha config). Route each one to its own state by the api function it was given.
+function mockApis(points: ApiState, gacha: ApiState) {
+  useApi.mockImplementation((apiCall: unknown) =>
+    apiCall === gachaApi.getBanner ? gacha : points
+  );
+}
+
+const gachaLoaded = (config: unknown = mockGachaConfig): ApiState => ({
+  data: { data: { banner: null, config } },
+  loading: false,
+  error: null,
+});
 
 const mockConfig = {
   gamePlacementAmounts: { 1: 10, 2: 7, 3: 4, 4: 2 },
@@ -31,8 +56,8 @@ const mockConfig = {
   weeklyStreakAmounts: [2, 3, 4, 5],
 };
 
-function mockLoaded(data: unknown = mockConfig) {
-  useApi.mockReturnValue({ data: { data }, loading: false, error: null });
+function mockLoaded(data: unknown = mockConfig, gacha: ApiState = gachaLoaded()) {
+  mockApis({ data: { data }, loading: false, error: null }, gacha);
 }
 
 function expectRowPoints(sectionName: string, label: string, points: string) {
@@ -49,13 +74,15 @@ describe('PointsHelpModal', () => {
   });
 
   test('shows a loading state while fetching config', () => {
-    useApi.mockReturnValue({ data: null, loading: true, error: null });
+    const pending = { data: null, loading: true, error: null };
+    mockApis(pending, pending);
     render(<PointsHelpModal onClose={jest.fn()} />);
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
   });
 
   test('shows an error state when the config fetch fails', () => {
-    useApi.mockReturnValue({ data: null, loading: false, error: 'network error' });
+    const failed = { data: null, loading: false, error: 'network error' };
+    mockApis(failed, failed);
     render(<PointsHelpModal onClose={jest.fn()} />);
     expect(screen.getByText(/failed to load/i)).toBeInTheDocument();
   });
@@ -129,6 +156,71 @@ describe('PointsHelpModal', () => {
     expect(within(section).getByText(/7 days/i)).toBeInTheDocument();
     expect(within(section).getByText(/award no points/i)).toBeInTheDocument();
     expect(within(section).getByText(/tournament awards are not limited/i)).toBeInTheDocument();
+  });
+
+  describe('Gacha pulls and tickets section', () => {
+    function renderGachaSection(config: unknown = mockGachaConfig) {
+      mockLoaded(mockConfig, gachaLoaded(config));
+      render(<PointsHelpModal onClose={jest.fn()} />);
+      return screen.getByRole('region', { name: 'Gacha pulls and tickets' });
+    }
+
+    test('has its own heading', () => {
+      renderGachaSection();
+      expect(screen.getByRole('heading', { name: 'Gacha pulls and tickets' })).toBeInTheDocument();
+    });
+
+    test('explains the free daily pull and shows the paid pull cost from the config', () => {
+      const section = renderGachaSection();
+      expect(within(section).getByText(/one free pull per day/i)).toBeInTheDocument();
+      expect(within(section).getByText(/25 points/i)).toBeInTheDocument();
+    });
+
+    test('never hardcodes the cost: a different configured cost is what is shown', () => {
+      const section = renderGachaSection({ ...mockGachaConfig, paidPullCost: 40 });
+      expect(within(section).getByText(/40 points/i)).toBeInTheDocument();
+      expect(within(section).queryByText(/25 points/i)).not.toBeInTheDocument();
+    });
+
+    test.each([
+      ['common', '1'],
+      ['rare', '3'],
+      ['epic', '8'],
+    ])('a duplicate %s pull is worth %s ticket(s)', (rarity, tickets) => {
+      const section = renderGachaSection();
+      const row = within(section).getByText(new RegExp(`^${rarity}$`, 'i')).closest('tr') as HTMLElement;
+      expect(within(row).getByText(tickets)).toBeInTheDocument();
+    });
+
+    test.each([
+      ['common', '10'],
+      ['rare', '30'],
+      ['epic', '80'],
+    ])('redeeming a %s item costs %s tickets', (rarity, cost) => {
+      const section = renderGachaSection();
+      const row = within(section).getByText(new RegExp(`^${rarity}$`, 'i')).closest('tr') as HTMLElement;
+      expect(within(row).getByText(cost)).toBeInTheDocument();
+    });
+
+    test('explains that duplicates become tickets that can be redeemed for a chosen item', () => {
+      const section = renderGachaSection();
+      expect(within(section).getByText(/pull an item you already own/i)).toBeInTheDocument();
+      expect(within(section).getByText(/redeem tickets/i)).toBeInTheDocument();
+    });
+
+    test('is left out, without breaking the rest of the modal, while the gacha config is loading', () => {
+      mockLoaded(mockConfig, { data: null, loading: true, error: null });
+      render(<PointsHelpModal onClose={jest.fn()} />);
+      expect(screen.queryByRole('region', { name: 'Gacha pulls and tickets' })).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Games' })).toBeInTheDocument();
+    });
+
+    test('is left out, without breaking the rest of the modal, when the gacha config fails', () => {
+      mockLoaded(mockConfig, { data: null, loading: false, error: 'network error' });
+      render(<PointsHelpModal onClose={jest.fn()} />);
+      expect(screen.queryByRole('region', { name: 'Gacha pulls and tickets' })).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Games' })).toBeInTheDocument();
+    });
   });
 
   test('calls onClose when the X button is clicked', () => {

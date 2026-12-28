@@ -1,9 +1,50 @@
 import React from 'react';
 import { useApi } from '../hooks/useApi';
-import { pointsApi, PointsConfig } from '../services/api';
+import { pointsApi, gachaApi, PointsConfig, GachaConfig } from '../services/api';
 
 interface Props {
   onClose: () => void;
+}
+
+const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+// Every number comes from the public gacha config, so retuning the economy needs no edit here.
+function GachaHelpSection({ config }: { config: GachaConfig }) {
+  return (
+    <section aria-label="Gacha pulls and tickets">
+      <h3 className="text-base font-semibold text-gray-800 mb-3">Gacha pulls and tickets</h3>
+      <p className="text-sm text-gray-700">
+        Spend points on the Flair Gacha for a chance at limited flair. You get one free pull per day, and
+        each extra pull costs {config.paidPullCost} points.
+      </p>
+      <p className="mt-2 text-sm text-gray-700">
+        If you pull an item you already own, you get tickets instead. Redeem tickets to pick an item from
+        the current banner.
+      </p>
+      <table className="mt-3 min-w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-gray-500">
+            <th className="py-1 font-medium">Rarity</th>
+            <th className="py-1 text-right font-medium">Tickets per repeat</th>
+            <th className="py-1 text-right font-medium">Tickets to redeem</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {config.rarities.map(rarity => (
+            <tr key={rarity}>
+              <td className="py-2 text-gray-700">{capitalize(rarity)}</td>
+              <td className="py-2 text-right font-medium text-green-600">
+                {config.duplicateTicketsByRarity[rarity]}
+              </td>
+              <td className="py-2 text-right font-medium text-gray-700">
+                {config.ticketRedemptionCostByRarity[rarity]}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 }
 
 function PointsTable({ rows }: { rows: [string, string][] }) {
@@ -53,6 +94,10 @@ const PointsHelpModal: React.FC<Props> = ({ onClose }) => {
   const { data, loading, error } = useApi<{ data: PointsConfig }>(pointsApi.getConfig, []);
   const config = data?.data;
   const rows = config ? buildRows(config) : null;
+  // The gacha section is supplementary: while its config loads, or if it fails, it is simply left
+  // out so the points help is never held up or blanked by it.
+  const { data: gachaData } = useApi<{ data: { config: GachaConfig } }>(gachaApi.getBanner, []);
+  const gachaConfig = gachaData?.data?.config;
 
   return (
     <div
@@ -124,6 +169,7 @@ const PointsHelpModal: React.FC<Props> = ({ onClose }) => {
                   capped at +{config.weeklyStreakAmounts[config.weeklyStreakAmounts.length - 1]}.
                 </p>
               </section>
+              {gachaConfig && <GachaHelpSection config={gachaConfig} />}
             </>
           )}
         </div>

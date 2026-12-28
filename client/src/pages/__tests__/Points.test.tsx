@@ -23,10 +23,13 @@ jest.mock('../../services/api', () => ({
     getHistory: jest.fn(),
     getConfig: jest.fn(),
   },
+  gachaApi: {
+    getBanner: jest.fn(),
+  },
 }));
 
 const { useApi } = require('../../hooks/useApi');
-const { pointsApi } = require('../../services/api');
+const { pointsApi, gachaApi } = require('../../services/api');
 
 const mockSummary = {
   balance: 75,
@@ -64,10 +67,14 @@ type ApiState = { data?: unknown; loading?: boolean; error?: string | null };
 
 const loaded = (data: unknown): ApiState => ({ data: { data } });
 
-// The summary and config calls are identified by their function reference; anything else
-// (the history call, wrapped in an arrow function so page/limit can vary) falls back to history.
+// The summary, config and gacha-banner calls are identified by their function reference; anything
+// else (the history call, wrapped in an arrow function so page/limit can vary) falls back to
+// history. The help modal's gacha section is optional, so it stays unloaded here.
 function mockApis({ summary, history, config = loaded(mockPointsConfig) }: { summary: ApiState; history: ApiState; config?: ApiState }) {
   useApi.mockImplementation((apiCall: unknown) => {
+    if (apiCall === gachaApi.getBanner) {
+      return { data: null, loading: true, error: null };
+    }
     const state = apiCall === pointsApi.getSummary ? summary : apiCall === pointsApi.getConfig ? config : history;
     return { data: null, loading: false, error: null, ...state };
   });
