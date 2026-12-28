@@ -16,6 +16,7 @@ import {
   ScaleIcon,
   StarIcon,
   SparklesIcon,
+  GiftIcon,
 } from '@heroicons/react/24/outline';
 import { FaFacebook, FaInstagram, FaDiscord, FaMeetup } from 'react-icons/fa';
 import { PageBackdropContext } from '../contexts/PageBackdropContext';
@@ -38,6 +39,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const playLinks = [
     { name: 'Tournaments', href: '/tournaments', icon: TrophyIcon },
     { name: 'Ranked', href: '/ranked', icon: StarIcon },
+    { name: 'Flair Gacha', href: '/gacha', icon: GiftIcon },
     ...(isAuthenticated ? [
       { name: 'Games', href: '/games', icon: ChartBarIcon },
       { name: 'Flair Shop', href: '/shop', icon: SparklesIcon },
