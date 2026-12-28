@@ -2,7 +2,7 @@
 
 ## State
 
-InProgress
+Complete
 
 ## Summary
 
@@ -39,3 +39,19 @@ Decisions needed: OQ-5 (who produces the gacha-exclusive items and how many a ba
 - `server/src/routes/gacha.js`
 - `client/src/components/PointsHelpModal.tsx`
 - `client/src/components/__tests__/PointsHelpModal.test.tsx`
+
+## Completion Notes
+
+Decision (OQ-5 / OQ-4): the owner chose "placeholder structure only". No real items, art, window or cadence exist yet, so `server/src/data/gachaBanners.js` holds a single clearly marked `PLACEHOLDER Banner` with `isActive: false`. It cannot go live by accident, and a test fails if any banner or item containing "PLACEHOLDER" is active.
+
+What shipped:
+
+- `server/src/data/gachaBanners.js`: `GACHA_BANNERS`, extended by appending an entry. `gachaBanners.test.js` checks fields, categories against `FLAIR_CATEGORIES`, rarities against `gachaConfig`, unique names and values, every rarity present per banner, no overlapping active windows, and that the list seeds cleanly through `seedBanners` with a no-op second seed.
+- `PointsHelpModal.tsx`: a "Gacha pulls and tickets" section built from the public gacha config (via `gachaApi.getBanner`), covering the free daily pull, paid-pull cost, duplicate tickets and redemption cost. It is omitted while loading or on error so it never blocks the points help.
+
+Manual launch steps (still to do, once real content exists):
+
+1. Replace the placeholder entry in `gachaBanners.js` with the real banner: real name, window, and items (category, rarity, name, description, flair value, plus any new CSS for the art). Remove the `PLACEHOLDER` wording and set `isActive: true`. Run the server and client tests.
+2. On a staging database, seed as an admin: `POST /api/gacha/admin/seed` with body `{ "banners": [...] }`. Generate the body with `node -e "console.log(JSON.stringify({ banners: require('./src/data/gachaBanners').GACHA_BANNERS }))"` from `server/`. Run it twice and confirm the second run changes nothing.
+3. On staging, verify: the banner page shows the banner and its items by rarity; a free pull; a paid pull (with the confirmation); a duplicate pull granting tickets; and a ticket redemption. Also check the points help modal shows the right numbers.
+4. Repeat the seed against production. Re-seeding a live banner changes its item pool and therefore its odds, so only do it between banners or deliberately.
