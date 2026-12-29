@@ -150,6 +150,15 @@ describe('Points page', () => {
     expect(screen.getByText('Gacha Pull')).toBeInTheDocument();
   });
 
+  test.each([
+    ['pet_purchase', 'Pet Adoption'],
+    ['pet_food', 'Pet Food'],
+    ['pet_medicine', 'Pet Medicine'],
+  ])('renders the label for %s as %s', (type, label) => {
+    renderLoaded(historyWith([transaction({ _id: `tx-${type}`, type, amount: -10 })]));
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   test('closes the help modal when the X button is clicked', () => {
     renderLoaded();
     fireEvent.click(screen.getByRole('button', { name: /how to earn points/i }));
@@ -223,6 +232,16 @@ describe('Points page', () => {
       })]));
 
       expect(screen.getByRole('link', { name: 'Jade' })).toHaveAttribute('href', '/shop');
+    });
+
+    test('links a pet spend to the pets page and shows the pet name', () => {
+      renderLoaded(historyWith([transaction({
+        type: 'pet_food',
+        amount: -5,
+        context: { kind: 'pet', id: 'p1', label: 'Mochi', missing: false },
+      })]));
+
+      expect(screen.getByRole('link', { name: 'Mochi' })).toHaveAttribute('href', '/pets');
     });
 
     test('shows a neutral label without a link when the referenced document was deleted', () => {

@@ -25,6 +25,9 @@ const POINT_TYPE_LABELS: Record<string, string> = {
   ranked_league_placement_3: 'Ranked Season 3rd Place',
   shop_purchase: 'Shop Purchase',
   gacha_pull: 'Gacha Pull',
+  pet_purchase: 'Pet Adoption',
+  pet_food: 'Pet Food',
+  pet_medicine: 'Pet Medicine',
   admin_adjustment: 'Deus Ex Machina',
   quiz_completed: 'Quiz Completed',
   weekly_streak_bonus: 'Weekly Streak Bonus',
@@ -35,6 +38,7 @@ const CONTEXT_KIND_NAMES: Record<PointTransactionContext['kind'], string> = {
   tournament: 'Tournament',
   rankedSeason: 'Ranked season',
   shopItem: 'Item',
+  pet: 'Pet',
   adjustment: 'Adjustment',
 };
 
@@ -48,6 +52,8 @@ const buildContextLink = (context: PointTransactionContext): string | null => {
       return '/ranked';
     case 'shopItem':
       return '/shop';
+    case 'pet':
+      return '/pets';
     case 'adjustment':
       return null;
   }

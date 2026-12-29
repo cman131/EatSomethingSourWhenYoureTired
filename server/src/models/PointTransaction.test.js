@@ -122,3 +122,37 @@ describe('gacha_pull transactions', () => {
     ).resolves.toBeTruthy();
   });
 });
+
+describe('pet spending transactions', () => {
+  test.each(['pet_purchase', 'pet_food', 'pet_medicine'])('accepts the %s type with a negative amount', async type => {
+    const tx = await PointTransaction.create({ user: user._id, type, amount: -25 });
+
+    expect(tx.type).toBe(type);
+    expect(tx.amount).toBe(-25);
+  });
+
+  test('persists metadata.petId', async () => {
+    const petId = new mongoose.Types.ObjectId();
+    const created = await PointTransaction.create({
+      user: user._id, type: 'pet_food', amount: -5, metadata: { petId },
+    });
+
+    const reloaded = await PointTransaction.findById(created._id).lean();
+    expect(reloaded.metadata.petId.toString()).toBe(petId.toString());
+  });
+
+  test('defaults metadata.petId to null on other transaction types', async () => {
+    const created = await PointTransaction.create({ user: user._id, type: 'shop_purchase', amount: -10 });
+
+    expect(created.metadata.petId).toBeNull();
+  });
+
+  test('allows repeated food purchases for the same pet', async () => {
+    const petId = new mongoose.Types.ObjectId();
+    await PointTransaction.create({ user: user._id, type: 'pet_food', amount: -5, metadata: { petId } });
+
+    await expect(
+      PointTransaction.create({ user: user._id, type: 'pet_food', amount: -5, metadata: { petId } })
+    ).resolves.toBeTruthy();
+  });
+});

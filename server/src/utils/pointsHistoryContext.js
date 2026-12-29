@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Game = require('../models/Game');
 const Tournament = require('../models/Tournament');
 const RankedLeague = require('../models/RankedLeague');
@@ -12,6 +13,14 @@ const CONTEXT_SOURCES = [
     metadataKey: 'itemId',
     load: ids => ShopItem.find({ _id: { $in: ids } }).select('name').lean(),
     toLabel: item => item.name,
+  },
+  {
+    // Resolved lazily by name: the Pet model is registered by a later plan, and only rows that carry
+    // a petId (which can exist only once Pet does) ever reach this loader.
+    kind: 'pet',
+    metadataKey: 'petId',
+    load: ids => mongoose.model('Pet').find({ _id: { $in: ids } }).select('name').lean(),
+    toLabel: pet => pet.name,
   },
   {
     kind: 'game',

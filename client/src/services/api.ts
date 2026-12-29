@@ -732,7 +732,7 @@ export const rankedLeaguesApi = {
 
 // Points API
 export interface PointTransactionContext {
-  kind: 'game' | 'tournament' | 'rankedSeason' | 'shopItem' | 'adjustment';
+  kind: 'game' | 'tournament' | 'rankedSeason' | 'shopItem' | 'pet' | 'adjustment';
   id: string | null;
   label: string | null;
   missing: boolean;
