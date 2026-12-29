@@ -172,6 +172,12 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  // The pet shown on the companion page; null until the member picks one.
+  companionPet: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Pet',
+    default: null,
+  },
   purchasedItems: [{
     item: { type: mongoose.Schema.Types.ObjectId, ref: 'ShopItem' },
     purchasedAt: { type: Date, default: Date.now },
